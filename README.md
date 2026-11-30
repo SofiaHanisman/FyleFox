@@ -15,6 +15,21 @@ uvicorn app.main:app --reload
 - Health: `GET /health`
 - Example: `GET /api/items`, `GET /api/items/{id}`, `POST /api/items`
 
+## Auth
+
+JWT access tokens, delivered in an **httpOnly, Secure, SameSite=Lax cookie** (never in the
+response body), so frontend JavaScript cannot read the token. Set `JWT_SECRET` in `.env`.
+
+| Method | Path                 | Body                                             | Result                           |
+| ------ | -------------------- | ------------------------------------------------ | -------------------------------- |
+| POST   | `/api/auth/register` | `full_name`, `email`, `password`, `account_type` | 201 + user, sets cookie; 409 if email taken |
+| POST   | `/api/auth/login`    | `email`, `password`                              | 200 + user, sets cookie; 401     |
+| POST   | `/api/auth/logout`   | –                                                | 204, clears cookie               |
+| GET    | `/api/auth/me`       | –                                                | 200 + user; 401 if not logged in |
+
+Protect any route with `user: User = Depends(get_current_user)` from
+`app.controllers.auth_controller`. Passwords are hashed with Argon2.
+
 ## Database
 
 The schema lives in `db/schema.sql` (PostgreSQL, re-runnable). Fill in the `DATABASE_*`

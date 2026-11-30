@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now()
 );
+-- Argon2 hash; never store or log plain passwords. Added after the first release,
+-- so it is an ALTER to stay re-runnable on databases that already have `users`.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+-- Emails are compared case-insensitively at login; stop "A@x.com" and "a@x.com" both registering.
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
 
 CREATE TABLE IF NOT EXISTS subscriptions (
     id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),

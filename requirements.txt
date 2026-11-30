@@ -3,3 +3,7 @@ uvicorn[standard]>=0.30
 pydantic>=2.7
 pydantic-settings>=2.3
 psycopg[binary]>=3.2
+psycopg-pool>=3.2
+email-validator>=2.2
+pyjwt>=2.9
+argon2-cffi>=23.1

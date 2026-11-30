@@ -21,6 +21,18 @@ class Settings(BaseSettings):
     # "require" for hosted databases such as Supabase; "prefer" tries SSL then falls back.
     database_sslmode: str = "prefer"
 
+    # JWT auth. JWT_SECRET is required: generate one with
+    #   python -c "import secrets; print(secrets.token_urlsafe(64))"
+    jwt_secret: str = ""
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 24
+
+    # The token lives in an httpOnly cookie so frontend JavaScript can never read it.
+    auth_cookie_name: str = "access_token"
+    # Browsers treat http://localhost as secure, so this can stay true in development.
+    cookie_secure: bool = True
+    cookie_samesite: str = "lax"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

@@ -1,12 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.routers import health, items
+from app.core.database import close_pool
+from app.routers import auth, health, items
 
 settings = get_settings()
 
-app = FastAPI(title="DDI Backend", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    close_pool()
+
+
+app = FastAPI(title="DDI Backend", version="0.1.0", lifespan=lifespan)
 
 # Allowed origins come from CORS_ORIGINS in .env.
 app.add_middleware(
@@ -18,4 +28,5 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(auth.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
