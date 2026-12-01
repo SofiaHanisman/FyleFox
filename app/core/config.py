@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
 
+    # Claude API (free quote summary). If ANTHROPIC_API_KEY is empty, the SDK falls back to
+    # the environment or an `ant auth login` profile.
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    # low | medium | high | xhigh | max
+    anthropic_effort: str = "medium"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

@@ -7,3 +7,5 @@ psycopg-pool>=3.2
 email-validator>=2.2
 pyjwt>=2.9
 argon2-cffi>=23.1
+anthropic>=2.15
+python-multipart>=0.0.9

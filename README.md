@@ -30,6 +30,20 @@ response body), so frontend JavaScript cannot read the token. Set `JWT_SECRET` i
 Protect any route with `user: User = Depends(get_current_user)` from
 `app.controllers.auth_controller`. Passwords are hashed with Argon2.
 
+## Free quote summary (Claude)
+
+`POST /api/quotes/free-summary` — multipart form with 1–5 `files` (PDF, JPEG/PNG/WebP/GIF photo up to 5 MB,
+or `.eml` email whose PDF/image attachments are included). Files are read in memory and sent to Claude;
+nothing is stored. Returns job type, a per-quote row (trader, total, price check, scope items, warranty,
+deposit, questions to ask, line-item count) and an estimated typical UK price range.
+
+Set `ANTHROPIC_API_KEY` in `.env` (model and effort via `ANTHROPIC_MODEL` / `ANTHROPIC_EFFORT`).
+Errors: 422 unsupported/oversized file or not a quote, 429 rate limited, 503 AI service unavailable.
+
+```powershell
+curl.exe -F "files=@quote-a.pdf" -F "files=@quote-b.jpg" http://localhost:8000/api/quotes/free-summary
+```
+
 ## Database
 
 The schema lives in `db/schema.sql` (PostgreSQL, re-runnable). Fill in the `DATABASE_*`
