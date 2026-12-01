@@ -12,6 +12,35 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     account_type: AccountType = "homeowner"
+    phone: str | None = Field(default=None, max_length=32)
+    location_city: str | None = Field(default=None, max_length=100)
+    location_postcode: str | None = Field(default=None, max_length=20)
+    location_country: str | None = Field(default=None, max_length=100)
+    business_name: str | None = Field(default=None, max_length=150)
+    company_registration_number: str | None = Field(default=None, max_length=50)
+    vat_number: str | None = Field(default=None, max_length=50)
+    properties_managed: int | None = Field(default=None, ge=0, le=100000)
+
+    @field_validator(
+        "phone",
+        "location_city",
+        "location_postcode",
+        "location_country",
+        "business_name",
+        "company_registration_number",
+        "vat_number",
+        mode="before",
+    )
+    @classmethod
+    def clean_optional_text(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("location_postcode")
+    @classmethod
+    def uppercase_postcode(cls, value: str | None) -> str | None:
+        return value.upper() if value else value
 
     @field_validator("password")
     @classmethod
@@ -31,6 +60,13 @@ class User(BaseModel):
     email: EmailStr
     full_name: str | None = None
     phone: str | None = None
+    location_city: str | None = None
+    location_postcode: str | None = None
+    location_country: str | None = None
+    business_name: str | None = None
+    company_registration_number: str | None = None
+    vat_number: str | None = None
+    properties_managed: int | None = None
     account_type: AccountType
     created_at: datetime
 

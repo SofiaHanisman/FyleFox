@@ -45,6 +45,14 @@ class AuthService:
                 full_name=data.full_name.strip(),
                 account_type=data.account_type,
                 password_hash=hash_password(data.password),
+                phone=data.phone,
+                location_city=data.location_city,
+                location_postcode=data.location_postcode,
+                location_country=data.location_country,
+                business_name=data.business_name,
+                company_registration_number=data.company_registration_number,
+                vat_number=data.vat_number,
+                properties_managed=data.properties_managed,
             )
         except DuplicateEmailError:
             raise EmailAlreadyRegisteredError()

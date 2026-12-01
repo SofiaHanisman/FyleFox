@@ -22,7 +22,7 @@ response body), so frontend JavaScript cannot read the token. Set `JWT_SECRET` i
 
 | Method | Path                 | Body                                             | Result                           |
 | ------ | -------------------- | ------------------------------------------------ | -------------------------------- |
-| POST   | `/api/auth/register` | `full_name`, `email`, `password`, `account_type` | 201 + user, sets cookie; 409 if email taken |
+| POST   | `/api/auth/register` | `full_name`, `email`, `password`, `account_type`; optional `phone`, location, and landlord business/portfolio fields | 201 + user, sets cookie; 409 if email taken |
 | POST   | `/api/auth/login`    | `email`, `password`                              | 200 + user, sets cookie; 401     |
 | POST   | `/api/auth/logout`   | –                                                | 204, clears cookie               |
 | GET    | `/api/auth/me`       | –                                                | 200 + user; 401 if not logged in |
@@ -39,6 +39,10 @@ values in `.env`, then from `backend/`:
 python -m scripts.apply_schema --dry-run   # validate, then roll back
 python -m scripts.apply_schema             # apply
 ```
+
+Apply `db/migrations/001_add_registration_profile_fields.sql` separately to add the
+nullable registration profile columns to an existing database. Keep `db/schema.sql`
+as the original baseline schema.
 
 ## Structure
 
