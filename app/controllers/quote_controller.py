@@ -25,7 +25,7 @@ class QuoteController:
             for f in files
         ]
         try:
-            # The Claude call blocks, so keep it off the event loop.
+            # The AI call blocks, so keep it off the event loop.
             return await run_in_threadpool(self.service.summarise, uploads)
         except QuoteFileError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))

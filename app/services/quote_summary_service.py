@@ -1,26 +1,27 @@
-"""Free quote summary: send uploaded quotes to Claude and get a structured comparison back.
+"""Free quote summary: send uploaded quotes to Gemini and get a structured comparison back.
 
 Files are only held in memory for the duration of the request; nothing is stored.
 """
 
-import base64
 from dataclasses import dataclass
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
-from functools import lru_cache
 from html.parser import HTMLParser
 
-import anthropic
+import httpx
 from fastapi import Depends
+from google import genai
+from google.genai import errors, types
+from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
 from app.schemas.quote import QuoteAnalysis, QuoteSummaryQuote, QuoteSummaryResponse
+from app.services.quote_audit import check_arithmetic
 
 MAX_FILES = 5
 MAX_FILE_BYTES = 20 * 1024 * 1024
-# The Messages API accepts requests up to 32 MB; base64 adds about a third.
-MAX_TOTAL_BYTES = 22 * 1024 * 1024
+MAX_TOTAL_BYTES = 14 * 1024 * 1024
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 PDF_TYPE = "application/pdf"
@@ -50,12 +51,35 @@ upfront payment as a share of that total.
 the old boiler, flue & parts, system flush, filter, building control notification). Use the SAME item names, in the \
 same order, for every quote so they line up in a comparison table. Mark an item "missing" only when the other \
 quotes include it and this one clearly does not; otherwise "not_mentioned".
-- price_check compares the total against typical UK prices for the job and against the other quotes. "looks_low" \
-often means items are missing; say so in the note.
+- Set price_check.verdict to "unclear" and explain that no verified price benchmark is available. Do not claim a \
+price is typical, low or high without a verifiable source.
 - questions_to_ask: concrete questions to send the trader, written in plain English, highest value first. At most 5.
+- Audit every page and every section, including small print. Populate audit_findings with individual, specific issues \
+and quote the relevant text and page or section in evidence. For missing information say what was not found; do not \
+claim a field is legally mandatory or a term is unlawful without knowing the circumstances. Do not invent evidence.
+- Check business name, address, company and VAT registration details, site address, quote date, validity, insurance, \
+start and completion dates, warranty, payment terms and cancellation information. For gas work check Gas Safe details; \
+for electrical work flag missing certification or notification details where applicable. Explain conditional checks.
+- Compare names, references, warranty, VAT treatment, dates and currencies across all sections. Report each conflict \
+with both statements. Set audit_facts.vat_conflict or warranty_conflict for the respective conflicts, and set \
+vat_included or warranty to null rather than selecting one statement.
+- Flag possible duplicate charges, supplied-and-fitted items also charged for installation, unexplained allowances, \
+provisional sums, lump-sum labour without its basis, TBC specifications, open-ended work and unilateral price changes. \
+Preserve visible qualifications such as TBC in scope notes. Flag payment and cancellation terms needing clarification, \
+including high or non-refundable deposits, immediate or cash payments and unusually high late-payment charges. \
+Flag ambiguous dates, completion before issue, inconsistent currencies and language variations where relevant.
+- In audit_facts transcribe every separately priced line, including provisional sums and contingencies, with its \
+section, quantity, unit price, printed amount and currency where visible. Do not include totals as line items. Only \
+mark line_items_complete or a section's items_complete true if every relevant line was legible and extracted. \
+Transcribe section subtotals, overall subtotal, VAT rate, VAT amount, total, and payment-stage percentages as printed; \
+do not infer missing values. Use subtotal_components only for the printed amounts that make up the overall subtotal, \
+without double counting, and mark it complete only when their relationship is explicit. Mark payment_plan_complete \
+only when all stages are stated as percentages of the total. Do not calculate or fix printed figures during extraction.
+- Distinguish currencies. Only provide quantity, unit_price and printed_amount together when their prices use the \
+same currency. Do not combine subtotals in different currencies in subtotal_components. If a number is unreadable, \
+leave it null and do not claim the extraction is complete.
 
-price_range: your best estimate of the typical UK price range for this job given the scope in the quotes. It is \
-an estimate from general knowledge, not a valuation; state the key assumption in basis. Use null if the job is unclear.
+Set price_range to null: no verified price benchmark is provided.
 
 If a document is not a quote for property work, set is_quote to false, explain in price_check.note, and leave the \
 other fields null or empty.
@@ -68,7 +92,7 @@ class QuoteFileError(ValueError):
 
 
 class QuoteAnalysisUnavailable(RuntimeError):
-    """Claude is not configured or could not be reached."""
+    """Gemini is not configured or could not be reached."""
 
 
 class QuoteAnalysisRateLimited(RuntimeError):
@@ -107,19 +131,13 @@ def _detect_type(upload: UploadedQuote) -> str:
     raise QuoteFileError(f"{upload.file_name}: choose a PDF, JPEG/PNG/WebP/GIF image or .eml file.")
 
 
-def _b64(data: bytes) -> str:
-    return base64.standard_b64encode(data).decode("ascii")
-
-
-def _binary_block(file_name: str, media_type: str, data: bytes) -> dict:
-    if media_type == PDF_TYPE:
-        return {"type": "document", "source": {"type": "base64", "media_type": PDF_TYPE, "data": _b64(data)}}
-    if len(data) > MAX_IMAGE_BYTES:
+def _binary_block(file_name: str, media_type: str, data: bytes) -> types.Part:
+    if media_type != PDF_TYPE and len(data) > MAX_IMAGE_BYTES:
         raise QuoteFileError(f"{file_name}: photos must be 5 MB or smaller.")
-    return {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": _b64(data)}}
+    return types.Part.from_bytes(data=data, mime_type=media_type)
 
 
-def _email_blocks(upload: UploadedQuote) -> list[dict]:
+def _email_blocks(upload: UploadedQuote) -> list[types.Part]:
     message = BytesParser(policy=policy.default).parsebytes(upload.data)
     if not isinstance(message, EmailMessage):
         raise QuoteFileError(f"{upload.file_name}: could not read this email.")
@@ -134,11 +152,7 @@ def _email_blocks(upload: UploadedQuote) -> list[dict]:
             extractor.feed(body)
             body = " ".join(" ".join(extractor.parts).split())
 
-    blocks: list[dict] = [{
-        "type": "document",
-        "source": {"type": "text", "media_type": "text/plain", "data": f"{header}\n\n{body}".strip()},
-        "title": upload.file_name,
-    }]
+    blocks = [types.Part.from_text(text=f"Email: {upload.file_name}\n{header}\n\n{body}".strip())]
     for attachment in message.iter_attachments():
         media_type = attachment.get_content_type()
         if media_type == "image/jpg":
@@ -149,7 +163,7 @@ def _email_blocks(upload: UploadedQuote) -> list[dict]:
     return blocks
 
 
-def _content_blocks(upload: UploadedQuote) -> list[dict]:
+def _content_blocks(upload: UploadedQuote) -> list[types.Part]:
     media_type = _detect_type(upload)
     if media_type == "message/rfc822":
         return _email_blocks(upload)
@@ -158,12 +172,6 @@ def _content_blocks(upload: UploadedQuote) -> list[dict]:
 
 def _label(index: int) -> str:
     return chr(ord("A") + index)
-
-
-@lru_cache
-def _client(api_key: str) -> anthropic.Anthropic:
-    # With no key in settings the SDK falls back to ANTHROPIC_API_KEY or an `ant auth login` profile.
-    return anthropic.Anthropic(api_key=api_key or None)
 
 
 class QuoteSummaryService:
@@ -183,20 +191,27 @@ class QuoteSummaryService:
         if sum(len(u.data) for u in uploads) > MAX_TOTAL_BYTES:
             raise QuoteFileError("These files are too large together. Try fewer or smaller files.")
 
-        content: list[dict] = []
+        content: list[types.Part] = []
         for index, upload in enumerate(uploads):
-            content.append({"type": "text", "text": f"Quote {_label(index)} — file: {upload.file_name}"})
+            content.append(types.Part.from_text(text=f"Quote {_label(index)} — file: {upload.file_name}"))
             content.extend(_content_blocks(upload))
-        content.append({
-            "type": "text",
-            "text": f"Summarise and compare these {len(uploads)} quote(s). Return one entry per label, in order.",
-        })
+        content.append(types.Part.from_text(
+            text=f"Summarise and compare these {len(uploads)} quote(s). Return one entry per label, in order."
+        ))
 
-        analysis = self._ask_claude(content)
+        analysis = self._ask_gemini(content)
 
         file_names = {_label(i): u.file_name for i, u in enumerate(uploads)}
         quotes = [
-            QuoteSummaryQuote(**quote.model_dump(), file_name=file_names[quote.label])
+            QuoteSummaryQuote(
+                **quote.model_dump(exclude={"price_check", "line_item_count", "audit_findings", "vat_included", "warranty"}),
+                price_check={"verdict": "unclear", "note": "No verified price benchmark is available."},
+                line_item_count=len(quote.audit_facts.line_items) if quote.audit_facts.line_items_complete else None,
+                audit_findings=[finding.model_copy(update={"source": "ai"}) for finding in quote.audit_findings] + check_arithmetic(quote.audit_facts),
+                vat_included=None if quote.audit_facts.vat_conflict else quote.vat_included,
+                warranty=None if quote.audit_facts.warranty_conflict else quote.warranty,
+                file_name=file_names[quote.label],
+            )
             for quote in analysis.quotes
             if quote.label in file_names
         ]
@@ -204,42 +219,48 @@ class QuoteSummaryService:
             job_type=analysis.job_type,
             region=analysis.region,
             quotes=quotes,
-            price_range=analysis.price_range,
-            overall_note=analysis.overall_note,
-            model=self.settings.anthropic_model,
+            price_range=None,
+            overall_note="Review the issues below against the original quote. No verified price benchmark is available.",
+            model=self.settings.gemini_model,
         )
 
-    def _ask_claude(self, content: list[dict]) -> QuoteAnalysis:
+    def _ask_gemini(self, content: list[types.Part]) -> QuoteAnalysis:
+        if not self.settings.gemini_api_key:
+            raise QuoteAnalysisUnavailable("The AI service is not configured.")
         try:
-            client = _client(self.settings.anthropic_api_key)
-            response = client.beta.messages.parse(
-                model=self.settings.anthropic_model,
-                max_tokens=16000,
-                system=SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": content}],
-                output_config={"effort": self.settings.anthropic_effort},
-                output_format=QuoteAnalysis,
-                # If a safety classifier declines, the API retries on a fallback model in the same call.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-        except anthropic.AuthenticationError as exc:
-            raise QuoteAnalysisUnavailable("The AI service is not configured correctly.") from exc
-        except anthropic.RateLimitError as exc:
-            raise QuoteAnalysisRateLimited("Too many requests right now. Please try again in a minute.") from exc
-        except anthropic.BadRequestError as exc:
-            raise QuoteFileError("We couldn't read one of these files. Try a different PDF or photo.") from exc
-        except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+            with genai.Client(api_key=self.settings.gemini_api_key) as client:
+                response = client.models.generate_content(
+                    model=self.settings.gemini_model,
+                    contents=content,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        max_output_tokens=16000,
+                        response_mime_type="application/json",
+                        response_schema=QuoteAnalysis,
+                    ),
+                )
+        except errors.APIError as exc:
+            if exc.code == 429:
+                raise QuoteAnalysisRateLimited("Too many requests right now. Please try again in a minute.") from exc
+            if exc.code in (401, 403) or "api key" in str(exc).lower():
+                raise QuoteAnalysisUnavailable("The AI service is not configured correctly.") from exc
+            if exc.code == 400:
+                raise QuoteFileError("We couldn't read one of these files. Try a different PDF or photo.") from exc
             raise QuoteAnalysisUnavailable("The AI service is unavailable. Please try again shortly.") from exc
-        except anthropic.AnthropicError as exc:
-            # e.g. no API key configured at all
-            raise QuoteAnalysisUnavailable("The AI service is not configured.") from exc
+        except httpx.HTTPError as exc:
+            raise QuoteAnalysisUnavailable("The AI service is unavailable. Please try again shortly.") from exc
 
-        if response.stop_reason == "refusal":
+        finish_reason = response.candidates[0].finish_reason if response.candidates else None
+        if (response.prompt_feedback and response.prompt_feedback.block_reason) or finish_reason in (
+            "SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "RECITATION"
+        ):
             raise QuoteAnalysisRefused("We couldn't review these files. Please check they are quotes for property work.")
-        if response.stop_reason == "max_tokens" or response.parsed_output is None:
+        if finish_reason == "MAX_TOKENS" or not response.text:
             raise QuoteAnalysisUnavailable("The review didn't complete. Please try again with fewer quotes.")
-        return response.parsed_output
+        try:
+            return QuoteAnalysis.model_validate_json(response.text)
+        except ValidationError as exc:
+            raise QuoteAnalysisUnavailable("The review didn't complete. Please try again with fewer quotes.") from exc
 
 
 def get_quote_summary_service(settings: Settings = Depends(get_settings)) -> QuoteSummaryService:

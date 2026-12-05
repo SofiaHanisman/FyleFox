@@ -28,6 +28,45 @@ class PriceCheck(BaseModel):
     note: str = Field(description="One short sentence explaining the verdict, e.g. 'Looks low — items may be missing'.")
 
 
+class AuditFinding(BaseModel):
+    category: str = Field(description="Category, such as calculation, missing_information, conflict, vague_terms or payment.")
+    title: str = Field(description="Short, specific description of the issue.")
+    detail: str = Field(description="Explain the concern and what should be clarified; do not make unsupported legal claims.")
+    evidence: str = Field(description="Quote the relevant wording and location, or identify what was not found.")
+    source: str = Field(default="ai", description="Origin of the finding: ai or calculation.")
+
+
+class AuditLineItem(BaseModel):
+    description: str
+    section: str = Field(description="Section name exactly matching its section total, or empty if unknown.")
+    quantity: float | None = None
+    unit_price: float | None = None
+    printed_amount: float | None = None
+    currency: str | None = Field(default=None, description="Currency of the printed amount, e.g. GBP or USD, if stated.")
+
+
+class AuditSection(BaseModel):
+    name: str
+    printed_total: float | None = None
+    items_complete: bool = Field(default=False, description="True only if every priced line in this section was extracted.")
+
+
+class AuditFacts(BaseModel):
+    line_items: list[AuditLineItem] = Field(default_factory=list, description="Every separately priced line, including provisional sums and contingencies; never include subtotals or totals.")
+    line_items_complete: bool = Field(default=False, description="True only if all pages and all priced lines were legible and extracted.")
+    sections: list[AuditSection] = Field(default_factory=list, description="Printed subtotals and their corresponding sections.")
+    subtotal_components: list[float] = Field(default_factory=list, description="Printed section subtotals and other separate amounts that make up the overall subtotal, without double-counting.")
+    subtotal_components_complete: bool = False
+    printed_subtotal: float | None = None
+    vat_rate_percent: float | None = None
+    printed_vat: float | None = None
+    printed_total: float | None = None
+    payment_percentages: list[float] = Field(default_factory=list, description="Percentages of the total for each payment stage, not VAT or interest rates.")
+    payment_plan_complete: bool = False
+    vat_conflict: bool = Field(default=False, description="True if the document makes contradictory claims about whether VAT is included.")
+    warranty_conflict: bool = Field(default=False, description="True if the document contains conflicting warranty terms.")
+
+
 class QuoteResult(BaseModel):
     label: str = Field(description="The label given to this quote in the request: 'A', 'B', 'C'...")
     is_quote: bool = Field(description="False if the document is not a quote or estimate for property work.")
@@ -40,7 +79,9 @@ class QuoteResult(BaseModel):
     deposit_percent: float | None = Field(default=None, description="Upfront deposit as a percentage of the total, or null.")
     deposit_note: str | None = Field(default=None, description="E.g. 'higher than usual', or null.")
     questions_to_ask: list[str] = Field(description="Specific questions the homeowner should ask this trader.")
-    line_item_count: int = Field(description="Number of priced line items on the quote (0 if it is a single lump sum).")
+    line_item_count: int | None = Field(default=None, description="Number of separately priced line items, or null if extraction is incomplete.")
+    audit_facts: AuditFacts = Field(default_factory=AuditFacts)
+    audit_findings: list[AuditFinding] = Field(default_factory=list)
 
 
 class PriceRange(BaseModel):
@@ -52,7 +93,7 @@ class PriceRange(BaseModel):
 
 
 class QuoteAnalysis(BaseModel):
-    """What Claude returns. Kept free of server-side fields."""
+    """What the AI returns. Kept free of server-side fields."""
 
     job_type: str | None = Field(default=None, description="Short job name, e.g. 'Boiler replacement', or null.")
     region: str | None = Field(default=None, description="UK region or town if the quotes state it, else null.")

@@ -30,14 +30,19 @@ response body), so frontend JavaScript cannot read the token. Set `JWT_SECRET` i
 Protect any route with `user: User = Depends(get_current_user)` from
 `app.controllers.auth_controller`. Passwords are hashed with Argon2.
 
-## Free quote summary (Claude)
+## Free quote summary (Gemini)
 
 `POST /api/quotes/free-summary` — multipart form with 1–5 `files` (PDF, JPEG/PNG/WebP/GIF photo up to 5 MB,
-or `.eml` email whose PDF/image attachments are included). Files are read in memory and sent to Claude;
+or `.eml` email whose PDF/image attachments are included). The combined upload limit is 14 MB.
+Files are read in memory and sent to Gemini;
 nothing is stored. Returns job type, a per-quote row (trader, total, price check, scope items, warranty,
-deposit, questions to ask, line-item count) and an estimated typical UK price range.
+deposit, questions to ask), an AI-extracted line-item count when extraction appears complete, and audit findings.
+Arithmetic is checked against extracted figures; incomplete or illegible extractions can still miss errors.
+The system has no verified UK price benchmark and does not provide a price-range verdict. Findings about missing
+information and terms need human review and are not legal advice.
 
-Set `ANTHROPIC_API_KEY` in `.env` (model and effort via `ANTHROPIC_MODEL` / `ANTHROPIC_EFFORT`).
+Set `GEMINI_API_KEY` in `.env` using a key from https://aistudio.google.com/apikey.
+Optionally set `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`). Remove the old `ANTHROPIC_*` settings.
 Errors: 422 unsupported/oversized file or not a quote, 429 rate limited, 503 AI service unavailable.
 
 ```powershell

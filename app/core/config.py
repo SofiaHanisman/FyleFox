@@ -8,7 +8,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # Comma-separated list, e.g. "http://localhost:5173,https://app.example.com"
     cors_origins: str = ""
@@ -33,12 +33,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
 
-    # Claude API (free quote summary). If ANTHROPIC_API_KEY is empty, the SDK falls back to
-    # the environment or an `ant auth login` profile.
-    anthropic_api_key: str = ""
-    anthropic_model: str = "claude-opus-5-5"
-    # low | medium | high | xhigh | max
-    anthropic_effort: str = "medium"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     @property
     def cors_origins_list(self) -> list[str]:
