@@ -49,7 +49,46 @@ Errors: 422 unsupported/oversized file or not a quote, 429 rate limited, 503 AI 
 curl.exe -F "files=@quote-a.pdf" -F "files=@quote-b.jpg" http://localhost:8000/api/quotes/free-summary
 ```
 
-## Database
+## Homeowner projects and invoice review
+
+All `/api/projects` endpoints require the auth cookie and only access the current user's jobs.
+`GET /api/projects/current` returns the newest non-closed/non-cancelled project, or JSON `null` for an empty account.
+`GET /api/projects/{id}` retrieves a specific owned project. Responses use camelCase project fields.
+
+- `POST /api/projects`: `title`, `location`, `traderName`, `quoteScope`, `acceptedQuotePence`, optional `startedOn` and `completionDueOn`.
+  Creates a property, trader, job and accepted quote from the user's entered agreement, not AI assumptions.
+- `POST /api/projects/{id}/changes`: `description`, signed `amountPence`, `agreedVia` (`email`, `text`, `call`, `in_app`), `agreedOn`.
+- `POST /api/projects/{id}/payments`: positive `amountPence`, `kind` (`deposit`, `stage`, `final`, `other`), `paidOn`.
+- `POST /api/projects/{id}/start`: records work in progress and sets the start date if missing.
+- `POST /api/projects/{id}/invoices`: multipart `file`, using the free-summary PDF/image/email formats and limits.
+- `POST /api/projects/{id}/invoices/{invoice_id}/price-check`: `reference` and `scope_matches`; updates a saved invoice's UK guide comparison without re-uploading the original.
+
+Invoice review uses `GEMINI_API_KEY` and `GEMINI_MODEL`, compares the uploaded invoice with saved scope,
+accepted quote lines, changes and payments, and checks an explicitly final amount payable against the saved balance.
+The extracted details, lines and review are persisted in PostgreSQL; original files are transient and not retained.
+Review does not approve or pay invoices. Incomplete agreements or unclear payment credits need human review.
+Chat and inbound email forwarding are not implemented.
+
+UK invoice pricing uses curated Checkatrade guide figures checked on 6 December 2026:
+- `gas_combi_replacement`: like-for-like replacement range GBP 2,500-4,000; the guide's gas combi supply/install average is GBP 3,000 (October 2026 table).
+- `standard_bathroom_renovation`: low/medium-end complete renovation including materials, GBP 5,500-8,000; published guide average GBP 7,000 (March 2026 table).
+
+Sources: https://www.checkatrade.com/blog/cost-guides/new-boiler-cost/ and
+https://www.checkatrade.com/blog/cost-guides/new-bathroom-cost/.
+These are guide estimates, not a measured national invoice average. VAT basis is not specified in the cited figures,
+so the verdict stays `unclear`; any displayed percentage is an unadjusted numerical difference, not a fair-price assessment.
+Only final, full GBP totals with confirmed matching scope are plotted, never the balance after deposits.
+Gemini classifies scope, but cannot supply benchmark prices. Unsupported jobs have no invented reference.
+Existing invoices can select a reference and confirm scope in the UI. Refresh the curated figures when the sources change.
+
+Apply `db/migrations/002_add_invoice_reviews.sql` to an existing database before using these endpoints.
+For a fresh database, apply the baseline schema and both migrations in order.
+
+Tests: `.venv/bin/python -m unittest discover -s tests -v`.
+Set `DDI_TEST_DATABASE=1` to also run HTTP/PostgreSQL integration tests using the configured database;
+all test records are created in a transaction and rolled back.
+
+## Database Setup
 
 The schema lives in `db/schema.sql` (PostgreSQL, re-runnable). Fill in the `DATABASE_*`
 values in `.env`, then from `backend/`:
