@@ -88,6 +88,24 @@ Tests: `.venv/bin/python -m unittest discover -s tests -v`.
 Set `DDI_TEST_DATABASE=1` to also run HTTP/PostgreSQL integration tests using the configured database;
 all test records are created in a transaction and rolled back.
 
+## Landlord Overview
+
+`GET /api/landlord/overview` returns the signed-in landlord's properties, full project records,
+trader counts, latest certificates by property/type, open actions, and calendar events across all months.
+`POST /api/landlord/properties` creates a rental property using `addressLine1` and optional
+`town`, `postcode`, `propertyType`, and `bedrooms`. Both endpoints require a landlord account (403 otherwise).
+
+Use optional `propertyId` on `POST /api/projects` to create another job for an existing owned property;
+foreign properties return 404. Without it, a new property is created and marked rental for landlord accounts.
+Existing project endpoints handle payments, changes, work start, AI invoices and UK price checks.
+
+Payment totals use recorded payments within the UK tax year starting on 6 April, up to today in London.
+Per-property totals exclude unassigned jobs; the portfolio total includes them. Repair-category totals include
+only explicitly confirmed `repairs_maintenance` classifications and do not establish tax deductibility.
+Compliance figures reflect stored certificates and repair reports, not a complete legal compliance assessment.
+Chat remains disabled. No example properties, invented alerts or payment figures are returned.
+No additional migration is needed beyond the existing baseline and invoice-review migration.
+
 ## Database Setup
 
 The schema lives in `db/schema.sql` (PostgreSQL, re-runnable). Fill in the `DATABASE_*`

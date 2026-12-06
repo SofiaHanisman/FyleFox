@@ -11,6 +11,7 @@ class ProjectModel(BaseModel):
 
 
 class ProjectCreate(ProjectModel):
+    property_id: UUID | None = None
     title: str = Field(min_length=1, max_length=200)
     location: str = Field(min_length=1, max_length=300)
     trader_name: str = Field(min_length=1, max_length=200)
@@ -114,6 +115,8 @@ class InvoiceReview(ProjectModel):
 
 class Project(ProjectModel):
     id: UUID
+    property_id: UUID | None = None
+    status: str = "agreed"
     title: str
     location: str | None
     trader_name: str | None

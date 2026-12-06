@@ -37,7 +37,7 @@ class ProjectService:
         if row["completion_due_on"] and row["status"] not in ("paid", "closed", "cancelled"):
             reminders.append(Reminder(id="completion", title="Completion due", due=row["completion_due_on"].isoformat()))
         return Project(
-            id=row["id"], title=row["title"], location=row["location"], trader_name=row["trader_name"],
+            id=row["id"], property_id=row["property_id"], status=row["status"], title=row["title"], location=row["location"], trader_name=row["trader_name"],
             started_on=row["started_on"], completion_due_on=row["completion_due_on"], stage=stage,
             accepted_quote_pence=row["accepted_quote_pence"], paid_pence=row["paid_pence"],
             changes=row["changes"], reminders=reminders,
@@ -47,6 +47,8 @@ class ProjectService:
         )
 
     def create(self, owner_id: UUID, data: ProjectCreate) -> Project:
+        if data.property_id and self.repository.get_property(owner_id, data.property_id) is None:
+            raise ProjectNotFound("Property not found.")
         return self.get(owner_id, self.repository.create(owner_id, data))
 
     def add_change(self, owner_id: UUID, project_id: UUID, data: ChangeCreate) -> Project:

@@ -20,6 +20,7 @@ from app.schemas.auth import User
 from app.schemas.project import InvoiceAnalysis, ProjectCreate
 from app.services.invoice_service import InvoiceService, invoice_price_check
 from app.services.project_service import ProjectNotFound, ProjectService
+from app.services.landlord_service import tax_year_start
 from app.services.quote_summary_service import (
     QuoteAnalysisRateLimited, QuoteAnalysisUnavailable, QuoteFileError, UploadedQuote,
 )
@@ -125,6 +126,10 @@ class InvoiceServiceTests(unittest.TestCase):
 
 
 class ProjectServiceTests(unittest.TestCase):
+    def test_uk_tax_year_boundary(self):
+        self.assertEqual(tax_year_start(date(2026, 4, 5)), date(2025, 4, 6))
+        self.assertEqual(tax_year_start(date(2026, 4, 6)), date(2026, 4, 6))
+
     def test_empty_account_has_no_sample_project(self):
         repository = Mock()
         repository.current.return_value = None
@@ -254,9 +259,72 @@ class ProjectEndpointTests(unittest.TestCase):
             }).status_code, 404)
             ai.assert_not_called()
 
+    def test_landlord_projects_reuse_owned_rental_property(self):
+        self.conn.execute("UPDATE users SET account_type = 'landlord' WHERE id = %s", (self.user.id,))
+        first = self.create_project()
+        property_id = first["propertyId"]
+        property_row = self.conn.execute("SELECT is_rental FROM properties WHERE id = %s", (property_id,)).fetchone()
+        self.assertTrue(property_row["is_rental"])
+        response = self.client.post("/api/projects", json={
+            "propertyId": property_id, "title": "Second job", "location": "Ignored client address",
+            "traderName": "Second trader", "quoteScope": "Repair tap", "acceptedQuotePence": 10000,
+        })
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["propertyId"], property_id)
+        self.assertEqual(response.json()["location"], "Test address")
+        self.assertEqual(self.conn.execute("SELECT count(*) AS count FROM properties WHERE owner_id = %s",
+                                          (self.user.id,)).fetchone()["count"], 1)
+        self.user = self.user.model_copy(update={"id": uuid4()})
+        self.assertEqual(self.client.post("/api/projects", json={
+            "propertyId": property_id, "title": "Forbidden", "location": "Test", "traderName": "Test",
+            "quoteScope": "Test", "acceptedQuotePence": 10,
+        }).status_code, 404)
+
     def test_unauthenticated_project_request_is_rejected(self):
         del app.dependency_overrides[get_current_user]
         self.assertEqual(self.client.get("/api/projects/current").status_code, 401)
+
+    def test_landlord_overview_is_real_owner_scoped_and_requires_landlord(self):
+        self.assertEqual(self.client.get("/api/landlord/overview").status_code, 403)
+        self.conn.execute("UPDATE users SET account_type = 'landlord' WHERE id = %s", (self.user.id,))
+        self.user = self.user.model_copy(update={"account_type": "landlord"})
+        empty = self.client.get("/api/landlord/overview")
+        self.assertEqual(empty.status_code, 200, empty.text)
+        self.assertEqual(empty.json()["properties"], [])
+        self.assertEqual(empty.json()["projects"], [])
+        created = self.client.post("/api/landlord/properties", json={"addressLine1": "Rental address", "bedrooms": 2})
+        self.assertEqual(created.status_code, 201, created.text)
+        property_id = created.json()["properties"][0]["id"]
+        job = self.client.post("/api/projects", json={"propertyId": property_id, "location": "Ignored",
+            "title": "Rental boiler", "traderName": "Heating Ltd", "quoteScope": "Boiler replacement", "acceptedQuotePence": 300000,
+            "completionDueOn": "2027-01-20"})
+        self.assertEqual(job.status_code, 201, job.text)
+        project_id = job.json()["id"]
+        today = date.today()
+        self.client.post(f"/api/projects/{project_id}/payments", json={"amountPence": 90000, "kind": "deposit", "paidOn": today.isoformat()})
+        self.conn.execute("UPDATE jobs SET tax_category = 'repairs_maintenance', tax_category_confirmed = true WHERE id = %s", (project_id,))
+        self.conn.execute("INSERT INTO certificates (property_id, cert_type, issued_on, expires_on) VALUES (%s, 'gas_safety', %s, %s)",
+                          (property_id, today, today))
+        unassigned = self.conn.execute("INSERT INTO jobs (owner_id, title, tax_category, tax_category_confirmed) "
+                           "VALUES (%s, 'Unassigned repair', 'repairs_maintenance', true) RETURNING id", (self.user.id,)).fetchone()
+        self.conn.execute("INSERT INTO payments (job_id, kind, amount_pence, paid_on) VALUES (%s, 'other', 5000, %s)",
+                  (unassigned["id"], today))
+        overview = self.client.get("/api/landlord/overview")
+        self.assertEqual(overview.status_code, 200, overview.text)
+        data = overview.json()
+        self.assertEqual(len(data["properties"]), 1)
+        self.assertEqual(data["openJobs"], 2)
+        self.assertEqual(data["paidThisTaxYearPence"], 95000)
+        self.assertEqual(data["repairSpendPence"], 95000)
+        self.assertEqual(data["properties"][0]["spendPence"], 90000)
+        self.assertEqual(data["certificatesDue"], 1)
+        self.assertEqual(data["traders"][0]["name"], "Heating Ltd")
+        self.assertTrue(any(event["id"] == f"deadline:{project_id}" and event["due"] == "2027-01-20" for event in data["events"]))
+        self.user = self.user.model_copy(update={"id": uuid4()})
+        isolated = self.client.get("/api/landlord/overview").json()
+        self.assertEqual(isolated["properties"], [])
+        self.assertEqual(isolated["projects"], [])
+        self.assertEqual(isolated["events"], [])
 
 
 if __name__ == "__main__":

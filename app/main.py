@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.database import close_pool
-from app.routers import auth, health, items, projects, quotes
+from app.routers import auth, health, items, landlord, projects, quotes
 
 settings = get_settings()
 
@@ -32,3 +32,4 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(quotes.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
+app.include_router(landlord.router, prefix="/api")

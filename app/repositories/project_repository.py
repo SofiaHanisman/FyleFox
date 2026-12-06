@@ -56,11 +56,18 @@ class ProjectRepository:
         ).fetchall()
         return row
 
+    def get_property(self, owner_id: UUID, property_id: UUID):
+        return self.conn.execute(
+            "SELECT id, address_line1 FROM properties WHERE owner_id = %s AND id = %s",
+            (owner_id, property_id),
+        ).fetchone()
+
     def create(self, owner_id: UUID, data: ProjectCreate) -> UUID:
         with self.conn.transaction():
-            property_row = self.conn.execute(
-                "INSERT INTO properties (owner_id, is_rental, address_line1) VALUES (%s, false, %s) RETURNING id",
-                (owner_id, data.location),
+            property_row = self.get_property(owner_id, data.property_id) if data.property_id else self.conn.execute(
+                "INSERT INTO properties (owner_id, is_rental, address_line1) "
+                "SELECT id, account_type = 'landlord', %s FROM users WHERE id = %s RETURNING id",
+                (data.location, owner_id),
             ).fetchone()
             trader = self.conn.execute(
                 "INSERT INTO traders (owner_id, name) VALUES (%s, %s) RETURNING id", (owner_id, data.trader_name),
