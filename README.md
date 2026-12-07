@@ -106,6 +106,30 @@ Compliance figures reflect stored certificates and repair reports, not a complet
 Chat remains disabled. No example properties, invented alerts or payment figures are returned.
 No additional migration is needed beyond the existing baseline and invoice-review migration.
 
+## Plans and entitlements
+
+`GET /api/plans/me` returns the signed-in user's current plan and entitlements; `PUT /api/plans/me` with `{"plan": ...}`
+switches plan. Plans use the existing `subscriptions` table: `free` (Quote Check, £0), `quote_check` (QuoteAI, £8.99, 7 days),
+`project_pass` (£11.99/month), `landlord` (£14.99/month, 10 properties) and `landlord_pro` (£34.99/month, unlimited).
+`PUT` is a **mock checkout**: it activates the plan without taking payment. Set `MOCK_PLAN_CHECKOUT=false` to return 501 until
+a payment provider is added. Gated features return 403: invoice checks need Project Pass or higher, adding properties is limited
+by plan (free landlords: 1), and the landlord endpoints below need the plan noted.
+
+## Landlord compliance, expenses and scorecards
+
+All endpoints are under `/api/landlord`, need a landlord account and are scoped to the owner.
+
+| Endpoint | Plan |
+| --- | --- |
+| `GET/POST /certificates`, `DELETE /certificates/{id}` | Landlord or higher |
+| `GET /expenses?tax_year=`, `GET /expenses.csv?tax_year=` | Landlord or higher |
+| `GET/POST /repair-reports`, `POST /repair-reports/{id}/status` | Landlord Pro |
+| `PUT /expenses/jobs/{job_id}` (confirm tax category) | Landlord Pro |
+| `GET /trader-scorecards` | Landlord Pro |
+
+Repair response deadlines use fixed defaults (emergency 1 day, urgent 3, routine 14). Not implemented: tenant-facing
+submission, photo uploads, and extra users. Categories record the landlord's own classification and are not tax advice.
+
 ## Database Setup
 
 The schema lives in `db/schema.sql` (PostgreSQL, re-runnable). Fill in the `DATABASE_*`

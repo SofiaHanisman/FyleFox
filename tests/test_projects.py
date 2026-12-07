@@ -165,6 +165,7 @@ class ProjectEndpointTests(unittest.TestCase):
             (f"project-test-{uuid4()}@example.com",),
         ).fetchone()
         self.user = User(id=owner["id"], email="test@example.com", account_type="homeowner", created_at=datetime.now(UTC))
+        self.conn.execute("INSERT INTO subscriptions (user_id, plan) VALUES (%s, 'project_pass')", (owner["id"],))
         app.dependency_overrides[get_connection] = lambda: self.conn
         app.dependency_overrides[get_current_user] = lambda: self.user
         self.client = TestClient(app)
@@ -244,7 +245,12 @@ class ProjectEndpointTests(unittest.TestCase):
 
     def test_other_owner_cannot_read_or_mutate_project(self):
         project_id = self.create_project()["id"]
-        self.user = self.user.model_copy(update={"id": uuid4()})
+        other = self.conn.execute(
+            "INSERT INTO users (email, account_type, password_hash) VALUES (%s, 'homeowner', 'x') RETURNING id",
+            (f"other-{uuid4()}@example.com",),
+        ).fetchone()
+        self.conn.execute("INSERT INTO subscriptions (user_id, plan) VALUES (%s, 'project_pass')", (other["id"],))
+        self.user = self.user.model_copy(update={"id": other["id"]})
         self.assertIsNone(self.client.get("/api/projects/current").json())
         self.assertEqual(self.client.get(f"/api/projects/{project_id}").status_code, 404)
         self.assertEqual(self.client.post(f"/api/projects/{project_id}/payments", json={

@@ -6,6 +6,7 @@ from app.controllers.auth_controller import get_current_user
 from app.controllers.project_controller import ProjectController, get_project_controller
 from app.schemas.auth import User
 from app.schemas.project import ChangeCreate, InvoicePriceCheckRequest, PaymentCreate, Project, ProjectCreate
+from app.services.plan_service import PlanService, get_plan_service
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -47,7 +48,9 @@ def start(project_id: UUID, user: User = Depends(get_current_user),
 
 @router.post("/{project_id}/invoices", response_model=Project, status_code=201)
 async def invoice(project_id: UUID, file: UploadFile = File(...), user: User = Depends(get_current_user),
-                  controller: ProjectController = Depends(get_project_controller)):
+                  controller: ProjectController = Depends(get_project_controller),
+                  plans: PlanService = Depends(get_plan_service)):
+    plans.require(user.id, "invoice_check")
     return await controller.invoice(user.id, project_id, file)
 
 

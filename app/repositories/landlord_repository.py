@@ -88,6 +88,11 @@ class LandlordRepository:
             (owner_id,),
         ).fetchall()
 
+    def property_count(self, owner_id: UUID) -> int:
+        row = self.conn.execute("SELECT count(*) AS count FROM properties WHERE owner_id = %s", (owner_id,)).fetchone()
+        assert row is not None
+        return row["count"]
+
     def create_property(self, owner_id: UUID, data: PropertyCreate) -> UUID:
         row = self.conn.execute(
             """INSERT INTO properties (owner_id, is_rental, address_line1, town, postcode, property_type, bedrooms)

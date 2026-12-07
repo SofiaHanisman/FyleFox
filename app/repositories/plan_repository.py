@@ -1,0 +1,37 @@
+from uuid import UUID
+
+from fastapi import Depends
+from psycopg import Connection
+
+from app.core.database import get_connection
+
+_LIVE = "status IN ('active', 'trialing') AND (ends_at IS NULL OR ends_at > now())"
+
+
+class PlanRepository:
+    def __init__(self, conn: Connection) -> None:
+        self.conn = conn
+
+    def active(self, user_id: UUID):
+        return self.conn.execute(
+            f"SELECT plan, ends_at FROM subscriptions WHERE user_id = %s AND {_LIVE} "
+            "ORDER BY starts_at DESC, created_at DESC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+
+    def cancel_active(self, user_id: UUID) -> None:
+        self.conn.execute(
+            f"UPDATE subscriptions SET status = 'cancelled', ends_at = now() WHERE user_id = %s AND {_LIVE}",
+            (user_id,),
+        )
+
+    def create(self, user_id: UUID, plan: str, price_pence: int, billing_period: str, duration_days: int | None) -> None:
+        self.conn.execute(
+            """INSERT INTO subscriptions (user_id, plan, status, price_pence, billing_period, ends_at)
+               VALUES (%s, %s, 'active', %s, %s, now() + %s::int * interval '1 day')""",
+            (user_id, plan, price_pence, billing_period, duration_days),
+        )
+
+
+def get_plan_repository(conn: Connection = Depends(get_connection)) -> PlanRepository:
+    return PlanRepository(conn)

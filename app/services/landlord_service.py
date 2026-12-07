@@ -7,6 +7,7 @@ from fastapi import Depends
 from app.repositories.landlord_repository import LandlordRepository, get_landlord_repository
 from app.schemas.landlord import LandlordAction, LandlordOverview, PropertyCreate, PropertySummary
 from app.schemas.project import Reminder
+from app.services.plan_service import PlanRequired, PlanService, get_plan_service
 from app.services.project_service import ProjectService, get_project_service
 
 
@@ -16,9 +17,10 @@ def tax_year_start(today: date) -> date:
 
 
 class LandlordService:
-    def __init__(self, repository: LandlordRepository, projects: ProjectService) -> None:
+    def __init__(self, repository: LandlordRepository, projects: ProjectService, plans: PlanService) -> None:
         self.repository = repository
         self.projects = projects
+        self.plans = plans
 
     def overview(self, owner_id: UUID) -> LandlordOverview:
         today = datetime.now(ZoneInfo("Europe/London")).date()
@@ -69,10 +71,14 @@ class LandlordService:
         )
 
     def create_property(self, owner_id: UUID, data: PropertyCreate) -> LandlordOverview:
+        limit = self.plans.current(owner_id).entitlements.max_properties
+        if limit is not None and self.repository.property_count(owner_id) >= limit:
+            raise PlanRequired(f"Your plan allows up to {limit} {'property' if limit == 1 else 'properties'}. Upgrade to add more.")
         self.repository.create_property(owner_id, data)
         return self.overview(owner_id)
 
 
 def get_landlord_service(repository: LandlordRepository = Depends(get_landlord_repository),
-                         projects: ProjectService = Depends(get_project_service)) -> LandlordService:
-    return LandlordService(repository, projects)
+                         projects: ProjectService = Depends(get_project_service),
+                         plans: PlanService = Depends(get_plan_service)) -> LandlordService:
+    return LandlordService(repository, projects, plans)

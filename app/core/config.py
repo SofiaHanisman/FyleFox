@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
 
+    # Activates plans without payment until a payment provider is integrated.
+    mock_plan_checkout: bool = True
+
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 
