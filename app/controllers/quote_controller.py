@@ -34,6 +34,7 @@ class QuoteController:
         except QuoteAnalysisRateLimited as exc:
             raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc))
         except QuoteAnalysisUnavailable as exc:
+            print(exc)
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
 
 

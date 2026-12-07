@@ -38,7 +38,7 @@ Files are read in memory and sent to Gemini;
 nothing is stored. Returns job type, a per-quote row (trader, total, price check, scope items, warranty,
 deposit, questions to ask), an AI-extracted line-item count when extraction appears complete, and audit findings.
 Arithmetic is checked against extracted figures; incomplete or illegible extractions can still miss errors.
-The system has no verified UK price benchmark and does not provide a price-range verdict. Findings about missing
+The UK price check and price range are Gemini's own estimates, not verified benchmarks (prototype only). Findings about missing
 information and terms need human review and are not legal advice.
 
 Set `GEMINI_API_KEY` in `.env` using a key from https://aistudio.google.com/apikey.

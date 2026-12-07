@@ -51,8 +51,9 @@ upfront payment as a share of that total.
 the old boiler, flue & parts, system flush, filter, building control notification). Use the SAME item names, in the \
 same order, for every quote so they line up in a comparison table. Mark an item "missing" only when the other \
 quotes include it and this one clearly does not; otherwise "not_mentioned".
-- Set price_check.verdict to "unclear" and explain that no verified price benchmark is available. Do not claim a \
-price is typical, low or high without a verifiable source.
+- Set price_check.verdict to within_range, looks_low, looks_high or unclear by comparing quoted_total with your best \
+estimate of the typical UK price for this job. This is a prototype estimate; say so briefly in the note, and use \
+"unclear" if the job or scope is too vague.
 - questions_to_ask: concrete questions to send the trader, written in plain English, highest value first. At most 5.
 - Audit every page and every section, including small print. Populate audit_findings with individual, specific issues \
 and quote the relevant text and page or section in evidence. For missing information say what was not found; do not \
@@ -79,7 +80,8 @@ only when all stages are stated as percentages of the total. Do not calculate or
 same currency. Do not combine subtotals in different currencies in subtotal_components. If a number is unreadable, \
 leave it null and do not claim the extraction is complete.
 
-Set price_range to null: no verified price benchmark is provided.
+Set price_range to your estimated typical UK range for this job (low and high are the ends of the scale shown, \
+typical_low and typical_high the usual range), or null if the job is unclear. Describe its assumptions in basis.
 
 If a document is not a quote for property work, set is_quote to false, explain in price_check.note, and leave the \
 other fields null or empty.
@@ -204,8 +206,7 @@ class QuoteSummaryService:
         file_names = {_label(i): u.file_name for i, u in enumerate(uploads)}
         quotes = [
             QuoteSummaryQuote(
-                **quote.model_dump(exclude={"price_check", "line_item_count", "audit_findings", "vat_included", "warranty"}),
-                price_check={"verdict": "unclear", "note": "No verified price benchmark is available."},
+                **quote.model_dump(exclude={"line_item_count", "audit_findings", "vat_included", "warranty"}),
                 line_item_count=len(quote.audit_facts.line_items) if quote.audit_facts.line_items_complete else None,
                 audit_findings=[finding.model_copy(update={"source": "ai"}) for finding in quote.audit_findings] + check_arithmetic(quote.audit_facts),
                 vat_included=None if quote.audit_facts.vat_conflict else quote.vat_included,
@@ -219,8 +220,8 @@ class QuoteSummaryService:
             job_type=analysis.job_type,
             region=analysis.region,
             quotes=quotes,
-            price_range=None,
-            overall_note="Review the issues below against the original quote. No verified price benchmark is available.",
+            price_range=analysis.price_range,
+            overall_note=analysis.overall_note,
             model=self.settings.gemini_model,
         )
 

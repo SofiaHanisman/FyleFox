@@ -158,7 +158,7 @@ class QuoteSummaryServiceTests(unittest.TestCase):
         })}]}, "finishReason": "STOP"}]})
         self.assertEqual(self.run_with_response(response).quotes[0].line_item_count, 15)
 
-    def test_summary_suppresses_unverified_claims_and_conflicts(self):
+    def test_summary_keeps_price_estimate_but_suppresses_conflicts(self):
         response = httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps({
             "quotes": [{"label": "A", "is_quote": True, "vat_included": True, "warranty": "12 months",
                 "price_check": {"verdict": "within_range", "note": "Looks typical"}, "scope": [],
@@ -169,8 +169,8 @@ class QuoteSummaryServiceTests(unittest.TestCase):
             "overall_note": "Check the details."
         })}]}, "finishReason": "STOP"}]})
         result = self.run_with_response(response)
-        self.assertIsNone(result.price_range)
-        self.assertEqual(result.quotes[0].price_check.verdict.value, "unclear")
+        self.assertEqual(result.price_range.typical_high, 3)
+        self.assertEqual(result.quotes[0].price_check.verdict.value, "within_range")
         self.assertIsNone(result.quotes[0].vat_included)
         self.assertIsNone(result.quotes[0].warranty)
         self.assertIsNone(result.quotes[0].line_item_count)
