@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 
+    # Mock object storage for supplier documents: files are kept on local disk until cloud storage is added.
+    object_storage_dir: Path = Path(__file__).resolve().parents[2] / "var" / "object-storage"
+    # Shown to customers in the data processing summary; set to the real hosting region.
+    data_region: str = "UK or EU (to be confirmed for this deployment)"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

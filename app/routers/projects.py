@@ -15,7 +15,7 @@ from app.services.plan_service import PlanService, get_plan_service
 
 def require_project_access(user: User = Depends(get_current_user), plans: PlanService = Depends(get_plan_service)) -> User:
     """The homeowner project dashboard is a Project Pass feature; landlord plans are checked elsewhere."""
-    if user.account_type == "homeowner":
+    if user.account_type != "landlord":
         plans.require(user.id, "project_dashboard")
     return user
 

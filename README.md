@@ -161,6 +161,54 @@ All endpoints are under `/api/landlord`, need a landlord account and are scoped 
 Repair response deadlines use fixed defaults (emergency 1 day, urgent 3, routine 14). Not implemented: tenant-facing
 submission, photo uploads, and extra users. Categories record the landlord's own classification and are not tax advice.
 
+## Business workspace (supplier documents)
+
+Apply `db/migrations/003_add_business_workspace.sql` first. It adds the `business` account type, the `starter`, `growth`
+and `business` plans, and the workspace tables.
+
+Plans (business accounts only): Starter £39 (150 documents/month, 12-month retention), Growth £89 (500, 24 months,
+configurable checks, integrations, exception reporting) and Business £199 (1,500, 72 months, admin roles, audit log,
+supplier report, priority support, onboarding). `PUT /api/plans/me` accepts `billingPeriod: "yearly"` for these plans
+(10 months charged). `POST /api/plans/trial` starts a one-off 14-day Growth trial capped at 50 documents. Overage is
+calculated at £0.09 per document; nothing is charged.
+
+All endpoints are under `/api/business`. Workspace endpoints use the caller's own workspace, or the one in the
+`X-Workspace-Id` header (the owner's user id) for invited members. Roles: owner > admin > reviewer > viewer.
+
+| Area | Endpoints |
+| --- | --- |
+| Workspaces | `GET /workspaces` (invites are linked by email on first call) |
+| Documents | `GET /documents` (search `q`, `doc_type`, `status`, `supplier`, `date_from`, `date_to`, `min_total`, `max_total`), `POST /documents` (multipart `files`, optional `doc_type`), `POST /documents/manual`, `POST /documents/samples`, `GET/PUT/DELETE /documents/{id}`, `GET /documents/{id}/file` |
+| Exceptions | `GET /exceptions?status=&document_id=`, `PUT /exceptions/{id}` (`status`, `note`, `helpful`) |
+| Dashboard and reports | `GET /dashboard`, `GET /usage`, `GET /metrics`, `GET /reports/exceptions.csv` (Growth), `GET /reports/suppliers.csv` (Business) |
+| Settings | `GET/PUT /settings`, `GET /data-processing`, `POST /data-processing/accept`, `GET /audit-log` (Business) |
+| Team | `GET/POST /members`, `PUT/DELETE /members/{id}` (roles other than reviewer need Business) |
+| Integrations | `GET /integrations`, `POST/DELETE /integrations/{provider}`, `POST /integrations/{provider}/sync` |
+| Support | `GET/POST /support` (`kind`: `support` or `onboarding`) |
+| Partners and pilot | `GET/POST /partner`, `GET/POST /referral`, `GET/POST /pilot` |
+
+Checks run without AI on every change: missing fields, line and total arithmetic, duplicate numbers and same-amount
+invoices within a window, invoice vs purchase order (missing or unknown PO, other supplier, items not ordered, quantity
+and unit price over the order, repeat billing over the order total), invoiced vs delivered quantities, credit notes to
+apply, supplier statement lines with missing or different invoices, and an optional sign-off limit. Open exceptions are
+recalculated; decided ones keep their outcome.
+
+Mocks in this prototype:
+- Extraction (`document_extraction.py`) reads the text layer of digital PDFs with patterns instead of AI. Photos and
+  scans arrive empty for manual entry at the review step. Each upload records the plan's assumed £0.03 processing cost.
+- Storage (`object_storage.py`) keeps originals in `OBJECT_STORAGE_DIR` (default `backend/var/object-storage`).
+- Accounting integrations (Xero, QuickBooks, Sage, FreeAgent) only record a connection; sync marks checked invoices
+  and credit notes with nothing open or queried as exported.
+- Payments, support tickets and onboarding bookings are stored only; nothing is charged or sent.
+
+Uploads need the data processing agreement to be accepted by an admin. Files must be PDF, JPG or PNG (checked by
+content), up to 10 MB each and 20 per upload. Documents past the retention date are deleted with their files when the
+workspace is next opened. Set `DATA_REGION` to the real hosting region; the sub-processor list is a draft to confirm.
+
+The pilot has 5 places: free for 42 days, then plans chosen within the next 365 days are half price. Accountant partners
+get a `FOX-` code and see 20% of their referred clients' monthly plan price; invited accountants switch between client
+workspaces.
+
 ## Database Setup
 
 The schema lives in `db/schema.sql` (PostgreSQL, re-runnable). Fill in the `DATABASE_*`

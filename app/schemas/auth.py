@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-AccountType = Literal["homeowner", "landlord"]
+AccountType = Literal["homeowner", "landlord", "business"]
 
 
 class RegisterRequest(BaseModel):

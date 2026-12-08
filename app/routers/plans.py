@@ -21,6 +21,15 @@ def select(data: PlanSelect, user: User = Depends(get_current_user), service: Pl
     if not settings.mock_plan_checkout:
         raise HTTPException(status_code=501, detail="Payments are not set up yet.")
     try:
-        return service.select(user, data.plan)
+        return service.select(user, data.plan, data.billing_period)
+    except PlanNotAllowed as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/trial", response_model=CurrentPlan)
+def start_trial(user: User = Depends(get_current_user), service: PlanService = Depends(get_plan_service)):
+    """14-day business trial with 50 documents; no card is taken."""
+    try:
+        return service.start_trial(user)
     except PlanNotAllowed as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
