@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FyleFox Pitch</title>
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Swiss Modern preset (slide-design skill), one accent, 60-30-10 */
+  :root {
+    --bg: #FFFFFF;
+    --text: #1C1C1C;
+    --text-2: #444444;
+    --muted: #666666;
+    --rule: #E2E2E2;
+    --accent: #FF3300;   /* large text and shapes only: 3.7:1 on white */
+    --bar-3: #D9D9D9;
+    --font-heading: 'Clash Display', 'Helvetica Neue', Arial, sans-serif;
+    --font-body: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; height: 100dvh; overflow: hidden; background: #E9E9E9; }
+  body { font-family: var(--font-body); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+  /* 1920x1080 stage scaled to fit the viewport */
+  .stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .slide {
+    position: absolute; inset: 0;
+    padding: 88px 120px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 139px, rgba(28,28,28,.035) 139px 140px) 120px 0 / 1680px 100% no-repeat,
+      var(--bg);
+    visibility: hidden;
+  }
+  .slide.on { visibility: visible; }
+  .slide.on .rise { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  .slide.on .rise:nth-child(2) { animation-delay: .06s; }
+  .slide.on .rise:nth-child(3) { animation-delay: .12s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .slide.on .rise { animation: none; } }
+
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .brand { font-family: var(--font-heading); font-weight: 600; font-size: 28px; letter-spacing: -.2px; }
+  .num { font-size: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { width: 96px; height: 10px; background: var(--accent); }
+  h1, h2, .fig { font-family: var(--font-heading); font-weight: 600; letter-spacing: 0; }
+  h1, h2 { line-height: 1.04; }
+  .fig { font-variant-numeric: tabular-nums; letter-spacing: -1px; line-height: .95; }
+  .rule { height: 1px; background: var(--rule); }
+  .rule.dark { background: var(--text); }
+  .muted { color: var(--muted); }
+  .cols { display: flex; gap: 120px; }
+
+  /* 1 */
+  .s1 .cols { align-items: flex-end; }
+  .s1 .l { width: 960px; display: flex; flex-direction: column; gap: 40px; }
+  .s1 h1 { font-size: 80px; }
+  .s1 .lede { font-size: 30px; line-height: 1.4; color: var(--text-2); width: 860px; }
+  .s1 .r { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+  .s1 .fig { font-size: 132px; color: var(--accent); }
+  .s1 .r p { font-size: 26px; line-height: 1.35; }
+  .foot { display: flex; flex-direction: column; gap: 28px; }
+  .foot .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 48px; }
+  .foot p { font-size: 22px; line-height: 1.45; color: var(--muted); }
+
+  /* 2 */
+  .s2 .l { width: 760px; display: flex; flex-direction: column; gap: 40px; }
+  .s2 h2 { font-size: 84px; }
+  .s2 .r { width: 800px; padding-top: 50px; }
+  .s2 .r > p { font-size: 22px; color: var(--muted); padding-bottom: 20px; border-bottom: 1px solid var(--text); }
+  .s2 ol { list-style: none; }
+  .s2 li { display: flex; gap: 32px; align-items: baseline; padding: 28px 0; border-bottom: 1px solid var(--rule); font-size: 32px; line-height: 1.3; }
+  .s2 li b { font-family: var(--font-heading); font-weight: 600; font-size: 46px; color: var(--accent); width: 60px; flex: none; }
+  .flow { display: flex; border-top: 1px solid var(--rule); padding-top: 24px; }
+  .flow { gap: 40px; }
+  .flow div { width: 390px; display: flex; flex-direction: column; gap: 6px; }
+  .flow div:last-child { width: auto; }
+  .flow b { font-size: 24px; font-weight: 600; }
+  .flow span { font-size: 20px; color: var(--muted); }
+
+  /* 3 */
+  .s3 .head { display: flex; flex-direction: column; gap: 40px; }
+  .s3 h2 { font-size: 76px; width: 1320px; }
+  .metrics { display: flex; gap: 48px; }
+  .metrics div { flex: 1; display: flex; flex-direction: column; gap: 14px; border-top: 4px solid var(--text); padding-top: 14px; }
+  .metrics div:first-child { border-color: var(--accent); }
+  .metrics .fig { font-size: 88px; }
+  .metrics p { font-size: 22px; line-height: 1.35; color: var(--text-2); }
+  .facts { border-top: 1px solid var(--rule); }
+  .facts div { display: flex; gap: 48px; padding: 20px 0; border-bottom: 1px solid var(--rule); font-size: 22px; }
+  .facts dt { width: 220px; font-size: 20px; color: var(--muted); flex: none; }
+
+  /* 4 */
+  .s4 .l { width: 860px; display: flex; flex-direction: column; gap: 36px; }
+  .s4 .fig { font-size: 200px; letter-spacing: -3px; line-height: .88; }
+  .s4 .terms { font-size: 32px; line-height: 1.35; padding-top: 12px; }
+  .funds { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+  .funds .lbl, .funds .seg { display: flex; gap: 4px; }
+  .funds .lbl span { font-size: 20px; white-space: nowrap; }
+  .funds .seg div { height: 28px; }
+  .s4 .r { flex: 1; padding-top: 50px; }
+  .s4 .r > p { font-size: 22px; color: var(--muted); padding-bottom: 18px; border-bottom: 1px solid var(--text); }
+  .s4 .r li { list-style: none; display: flex; gap: 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--rule); font-size: 26px; }
+  .s4 .r time { font-size: 22px; font-weight: 600; width: 130px; flex: none; font-variant-numeric: tabular-nums; }
+  .s4 .r li:first-child time { color: var(--accent); }
+
+  /* speaker notes, toggled with N */
+  .notes { display: none; }
+  #notes {
+    position: fixed; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto;
+    background: rgba(20,20,20,.94); color: #EDEDED; font: 18px/1.5 var(--font-body);
+    padding: 20px 28px; transform: translateY(100%); transition: transform .25s;
+  }
+  body.show-notes #notes { transform: none; }
+  @media (prefers-reduced-motion: reduce) { #notes { transition: none; } }
+  .hint { position: fixed; right: 16px; top: 12px; font: 13px var(--font-body); color: #888; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  body.mouse .hint { opacity: 1; }
+
+  @media print {
+    html, body { overflow: visible; height: auto; background: #fff; }
+    .stage { position: static; transform: none !important; }
+    .slide { position: relative; visibility: visible; page-break-after: always; height: 1080px; }
+    #notes, .hint { display: none; }
+    @page { size: 1920px 1080px; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+
+  <section class="slide s1 on" aria-label="Slide 1 of 4">
+    <div class="top"><span class="brand">FyleFox</span><span class="num">1 / 4</span></div>
+    <div class="cols">
+      <div class="l rise">
+        <div class="bar"></div>
+        <h1>Nearly half of UK home improvement jobs cost more than the quote</h1>
+        <p class="lede">FyleFox reads trade quotes with AI, compares them line by line, and checks the final invoice against the quote you accepted.</p>
+      </div>
+      <div class="r rise">
+        <div class="rule dark"></div>
+        <div class="fig">£1,000+</div>
+        <p>average overrun on jobs that go over the quote</p>
+        <p class="muted" style="font-size:20px">Checkatrade, 2026</p>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="rule"></div>
+      <div class="row">
+        <p style="font-size:20px;text-align:right">Sofia Binti Hanisman · Luiz Gabriel Pinheiro · Roshan Christison </p>
+      </div>
+    </div>
+    <aside class="notes">About half of UK home improvement jobs end up costing more than the quote, by over £1,000 on average according to Checkatrade. Each trader writes quotes in their own format, so people compare them by hand and miss items that are left out. FyleFox reads the quotes, puts them side by side, and later checks the final invoice against the quote that was accepted. Checkatrade and BidCompareAI help before the job starts, but no current tool checks the invoice at the end.</aside>
+  </section>
+
+  <section class="slide s2" aria-label="Slide 2 of 4">
+    <div class="top"><span class="brand">FyleFox</span><span class="num">2 / 4</span></div>
+    <div class="cols">
+      <div class="l rise">
+        <div class="bar"></div>
+        <h2>We will now compare two boiler quotes live</h2>
+      </div>
+      <div class="r rise">
+        <p>In the demo, FyleFox</p>
+        <ol>
+          <li><b>1</b><span>finds what Builder B’s quote leaves out or charges extra for, such as the flue and old boiler removal</span></li>
+          <li><b>2</b><span>notices that Builder B’s quote gives no Gas Safe number</span></li>
+          <li><b>3</b><span>lists the questions to ask Builder B before choosing</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="flow">
+      <div><b>Upload</b><span>PDF, phone photo or saved email</span></div>
+      <div><b>Compare</b><span>Side by side, with an estimated UK price range</span></div>
+      <div><b>Ask</b><span>Questions to send the trader</span></div>
+      <div><b>Check the invoice</b><span>Against the accepted quote</span></div>
+    </div>
+    <aside class="notes">We will upload two boiler quotes. Builder B looks £170 cheaper. Watch three things: FyleFox finds what Builder B’s quote leaves out or charges extra for, such as the flue and the old boiler removal; it notices that the quote gives no Gas Safe number; and it lists the questions to ask Builder B before choosing. The UK price range is the AI’s estimate for now; licensed price data is part of what the funding pays for. The review takes between 30 seconds and 2 minutes, so start the upload at the beginning of this slide and talk through the four steps while it runs. The demo uses sample quotes we prepared. If the live demo fails, play the backup recording.</aside>
+  </section>
+
+  <section class="slide s3" aria-label="Slide 3 of 4">
+    <div class="top"><span class="brand">FyleFox</span><span class="num">3 / 4</span></div>
+    <div class="head rise">
+      <div class="bar"></div>
+      <h2>Most of our revenue will come from landlords on monthly plans</h2>
+    </div>
+    <div class="metrics rise">
+      <div><span class="fig">72%</span><p>of Year 3 revenue from the two landlord plans</p></div>
+      <div><span class="fig">£279k</span><p>revenue target for Year 3</p></div>
+      <div><span class="fig">2,413</span><p>paying customers by Year 3</p></div>
+      <div><span class="fig">£346m</span><p>UK owners who arrange their own repairs</p></div>
+    </div>
+    <dl class="facts">
+      <div><dt>Plans</dt><dd>Free quote check, £8.99 one-off check, then £11.99, £14.99 or £34.99 a month</dd></div>
+      <div><dt>Regulation</dt><dd>From 2026, Making Tax Digital and the Renters’ Rights Act require landlords to keep records of repair costs</dd></div>
+      <div><dt>Landlord tools</dt><dd>The MVP already exports repair costs by tax category, stores safety certificates and times repair responses</dd></div>
+    </dl>
+    <aside class="notes">Homeowners come in through the free quote check and the £8.99 one-off check. The revenue comes from landlords: about 72% of our Year 3 target of £279k is from the two landlord plans. That target is 2,413 paying customers, a small share of the £346m market of owners who manage their own repairs. From 2026, Making Tax Digital and the Renters’ Rights Act require landlords to keep records of repair costs, which FyleFox produces as part of tracking each job. The MVP already has the landlord side built: it exports repair costs by tax category, keeps safety certificates in one place, and times how long each repair takes to answer.</aside>
+  </section>
+
+  <section class="slide s4" aria-label="Slide 4 of 4">
+    <div class="top"><span class="brand">FyleFox</span><span class="num">4 / 4</span></div>
+    <div class="cols">
+      <div class="l rise">
+        <div class="bar"></div>
+        <div>
+          <div class="fig">£200k</div>
+          <p class="terms">for 25% equity in April 2027, valuing FyleFox at £800k after investment</p>
+        </div>
+        <div class="funds" aria-label="Use of funds">
+          <div class="lbl">
+            <span style="width:497px"><b>58%</b> product and engineering</span>
+            <span style="width:200px"><b>14%</b> marketing</span>
+            <span class="muted" style="flex:1;text-align:right"><b>28%</b> running costs</span>
+          </div>
+          <div class="seg">
+            <div style="width:497px;background:var(--accent)"></div>
+            <div style="width:120px;background:var(--text)"></div>
+            <div style="flex:1;background:var(--bar-3)"></div>
+          </div>
+        </div>
+      </div>
+      <div class="r rise">
+        <p>Milestones</p>
+        <ol>
+          <li><time>Dec 2026</time>Initial MVP: quote comparison, invoice check and landlord records</li>
+          <li><time>Oct 2027</time>Paid launch at 95% reading accuracy</li>
+          <li><time>Mar 2028</time>360 paying customers</li>
+          <li><time>Oct 2029</time>Breakeven</li>
+          <li><time>Mar 2030</time>2,413 customers, £279k revenue</li>
+        </ol>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="rule"></div>
+      <div class="row" style="align-items:center">
+        <p style="font-size:20px">Sofia Binti Hanisman · Luiz Gabriel Pinheiro · Roshan Christison</p>
+        <p style="font-family:var(--font-heading);font-weight:600;font-size:44px;color:var(--text);letter-spacing:-1px">Questions?</p>
+      </div>
+    </div>
+    <aside class="notes">We are asking for £200,000 for 25% of the company in April 2027, which values it at £800,000 after the investment. 58% pays for product and engineering. The initial MVP already exists. Paid launch happens only once extraction reaches 95% accuracy, and we expect to break even in October 2029. Thank the panel and take questions.</aside>
+  </section>
+
+</main>
+<div id="notes" aria-live="polite"></div>
+<div class="hint">← → move · N notes · F full screen</div>
+<script>
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const notes = document.getElementById('notes');
+  let i = 0;
+
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
+  }
+  function go(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((el, k) => el.classList.toggle('on', k === i));
+    notes.textContent = slides[i].querySelector('.notes')?.textContent ?? '';
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+
+  addEventListener('resize', fit);
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); go(i + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); go(i - 1); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(slides.length - 1);
+    else if (k.toLowerCase() === 'n') document.body.classList.toggle('show-notes');
+    else if (k.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  addEventListener('click', e => { if (!notes.contains(e.target)) go(e.clientX > innerWidth / 3 ? i + 1 : i - 1); });
+  let t;
+  addEventListener('mousemove', () => {
+    document.body.classList.add('mouse');
+    clearTimeout(t); t = setTimeout(() => document.body.classList.remove('mouse'), 1500);
+  });
+
+  fit();
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
