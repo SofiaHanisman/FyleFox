@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # Activates plans without payment until a payment provider is integrated.
     mock_plan_checkout: bool = True
 
+    # Prototype: accounts without a subscription get the top plan for their account type
+    # (homeowners: Project Pass, landlords: Landlord Pro). Set to false once billing is live.
+    prototype_full_access: bool = True
+
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 

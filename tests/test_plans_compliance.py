@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.controllers.auth_controller import get_current_user
+from app.core.config import get_settings
 from app.core.database import _conninfo, get_connection
 from app.main import app
 from app.schemas.auth import User
@@ -38,6 +39,20 @@ class PlanDefinitionTests(unittest.TestCase):
         with self.assertRaises(PlanRequired):
             PlanService(repository).require(uuid4(), "compliance_hub")
 
+    def test_prototype_default_plan_by_account_type(self):
+        repository = Mock()
+        repository.active.return_value = None
+        for account_type, expected in (("homeowner", "project_pass"), ("landlord", "landlord_pro")):
+            repository.account_type.return_value = account_type
+            self.assertEqual(PlanService(repository, prototype_full_access=True).current(uuid4()).plan, expected)
+            self.assertEqual(PlanService(repository, prototype_full_access=False).current(uuid4()).plan, "free")
+
+    def test_prototype_default_does_not_override_subscription(self):
+        repository = Mock()
+        repository.active.return_value = {"plan": "quote_check", "ends_at": None}
+        repository.account_type.return_value = "homeowner"
+        self.assertEqual(PlanService(repository, prototype_full_access=True).current(uuid4()).plan, "quote_check")
+
     def test_certificate_validation(self):
         base = {"propertyId": str(uuid4()), "certType": "gas_safety"}
         with self.assertRaises(ValidationError):
@@ -63,6 +78,8 @@ class PlanAndComplianceEndpointTests(unittest.TestCase):
         self.user = User(id=owner["id"], email="test@example.com", account_type="landlord", created_at=datetime.now(UTC))
         app.dependency_overrides[get_connection] = lambda: self.conn
         app.dependency_overrides[get_current_user] = lambda: self.user
+        # These tests check real plan limits, so prototype full access is switched off.
+        app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(update={"prototype_full_access": False})
         self.client = TestClient(app)
 
     def tearDown(self):

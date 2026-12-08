@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import Depends
 
+from app.core.config import Settings, get_settings
 from app.repositories.plan_repository import PlanRepository, get_plan_repository
 from app.schemas.auth import User
 from app.schemas.plan import CurrentPlan, Entitlements, PlanId
@@ -46,16 +47,26 @@ PLANS: dict[str, PlanDefinition] = {
 }
 
 
+# While prototype_full_access is on, an account without a subscription gets its top plan.
+PROTOTYPE_DEFAULT_PLAN: dict[str, PlanId] = {"homeowner": "project_pass", "landlord": "landlord_pro"}
+
+
 class PlanService:
-    def __init__(self, repository: PlanRepository) -> None:
+    def __init__(self, repository: PlanRepository, prototype_full_access: bool = False) -> None:
         self.repository = repository
+        self.prototype_full_access = prototype_full_access
 
     def current(self, user_id: UUID) -> CurrentPlan:
         row = self.repository.active(user_id)
-        plan_id: PlanId = row["plan"] if row else "free"
+        plan_id: PlanId = row["plan"] if row else self._default_plan(user_id)
         definition = PLANS[plan_id]
         return CurrentPlan(plan=plan_id, name=definition.name, ends_at=row["ends_at"] if row else None,
                            entitlements=definition.entitlements)
+
+    def _default_plan(self, user_id: UUID) -> PlanId:
+        if not self.prototype_full_access:
+            return "free"
+        return PROTOTYPE_DEFAULT_PLAN.get(self.repository.account_type(user_id) or "", "free")
 
     def select(self, user: User, plan_id: PlanId) -> CurrentPlan:
         definition = PLANS[plan_id]
@@ -74,5 +85,6 @@ class PlanService:
         return plan.entitlements
 
 
-def get_plan_service(repository: PlanRepository = Depends(get_plan_repository)) -> PlanService:
-    return PlanService(repository)
+def get_plan_service(repository: PlanRepository = Depends(get_plan_repository),
+                     settings: Settings = Depends(get_settings)) -> PlanService:
+    return PlanService(repository, prototype_full_access=settings.prototype_full_access)

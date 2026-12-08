@@ -113,3 +113,42 @@ class QuoteSummaryResponse(BaseModel):
     price_range: PriceRange | None
     overall_note: str
     model: str
+
+
+# --- Re-check with the user's corrections -------------------------------------------------
+
+class CorrectableField(str, Enum):
+    trader_name = "trader_name"
+    quoted_total = "quoted_total"
+    vat_included = "vat_included"
+    deposit_percent = "deposit_percent"
+    warranty = "warranty"
+    scope = "scope"
+
+
+class QuoteCorrection(BaseModel):
+    """One value the user corrected by hand. The value itself is already in the summary."""
+
+    label: str = Field(max_length=2)
+    field: CorrectableField
+    item: str | None = Field(default=None, max_length=200, description="Scope item name when field is 'scope'.")
+
+
+class QuoteRecheckRequest(BaseModel):
+    summary: QuoteSummaryResponse
+    corrections: list[QuoteCorrection] = Field(min_length=1, max_length=100)
+
+
+class RecheckedQuote(BaseModel):
+    label: str = Field(description="The quote's label, e.g. 'A'.")
+    price_check: PriceCheck
+    questions_to_ask: list[str] = Field(description="Questions still worth asking this trader, highest value first. At most 5.")
+    audit_findings: list[AuditFinding] = Field(description="Findings that still apply after the user's corrections.")
+
+
+class RecheckAnalysis(BaseModel):
+    """What the AI returns on a re-check: only the parts written from the figures."""
+
+    quotes: list[RecheckedQuote]
+    price_range: PriceRange | None = Field(default=None, description="Typical UK range for this job, or null if the job is unclear.")
+    overall_note: str = Field(description="Two or three plain-English sentences summarising the comparison.")

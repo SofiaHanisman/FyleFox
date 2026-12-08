@@ -42,12 +42,22 @@ The UK price check and price range are Gemini's own estimates, not verified benc
 information and terms need human review and are not legal advice.
 
 Set `GEMINI_API_KEY` in `.env` using a key from https://aistudio.google.com/apikey.
+
+Prototype access: while `PROTOTYPE_FULL_ACCESS=true` (the default), any account without a subscription
+is treated as Project Pass (homeowners) or Landlord Pro (landlords). A plan chosen on the Plans page still
+takes priority. Set it to `false` to go back to the free plan by default.
 Optionally set `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`). Remove the old `ANTHROPIC_*` settings.
 Errors: 422 unsupported/oversized file or not a quote, 429 rate limited, 503 AI service unavailable.
 
 ```powershell
 curl.exe -F "files=@quote-a.pdf" -F "files=@quote-b.jpg" http://localhost:8000/api/quotes/free-summary
 ```
+
+`POST /api/quotes/free-summary/recheck` — JSON `{ "summary": <a free-summary response>, "corrections": [{ "label": "B",
+"field": "quoted_total" }] }`. Used after the user corrects details the AI read wrongly (`field` is `trader_name`,
+`quoted_total`, `vat_included`, `deposit_percent`, `warranty`, or `scope` with `item`). No files are sent; the corrected
+values are kept as entered and Gemini rewrites only the price check, questions, AI findings, price range and overall
+note. Arithmetic findings from the printed figures are kept. Same error codes as above.
 
 ## Homeowner projects and invoice review
 
@@ -59,13 +69,34 @@ All `/api/projects` endpoints require the auth cookie and only access the curren
   Creates a property, trader, job and accepted quote from the user's entered agreement, not AI assumptions.
 - `POST /api/projects/{id}/changes`: `description`, signed `amountPence`, `agreedVia` (`email`, `text`, `call`, `in_app`), `agreedOn`.
 - `POST /api/projects/{id}/payments`: positive `amountPence`, `kind` (`deposit`, `stage`, `final`, `other`), `paidOn`.
+- `GET /api/projects`: all of the user's jobs, newest first, with `isCurrent`, final quote, paid and invoice counts.
+- `POST /api/projects/{id}/finish`: marks a job finished (`closed`) so it moves to past jobs; it stays readable by id.
 - `POST /api/projects/{id}/start`: records work in progress and sets the start date if missing.
+- `PUT /api/projects/{id}/final-quote`: `lines` of `{description, totalPence}` (1–100). Replaces the accepted quote's
+  line items and sets the accepted total to their sum. The final quote is these lines plus agreed changes.
+- `POST /api/projects/{id}/final-quote/extract`: multipart `file` (same formats and limits as invoices). Gemini reads
+  the quote's priced items and returns `lines`, `totalPence` and `note` to prefill the editor. Nothing is saved.
 - `POST /api/projects/{id}/invoices`: multipart `file`, using the free-summary PDF/image/email formats and limits.
+- `PUT /api/projects/{id}/invoices/{invoice_id}/checked`: the homeowner's checked `lines` (`description`, `totalPence`,
+  `match`, `matchesRef`), `totalPence` and `amountDuePence`. Recalculates the comparison and checks without AI and
+  marks changed lines as edited.
 - `POST /api/projects/{id}/invoices/{invoice_id}/price-check`: `reference` and `scope_matches`; updates a saved invoice's UK guide comparison without re-uploading the original.
 
 Invoice review uses `GEMINI_API_KEY` and `GEMINI_MODEL`, compares the uploaded invoice with saved scope,
 accepted quote lines, changes and payments, and checks an explicitly final amount payable against the saved balance.
 The extracted details, lines and review are persisted in PostgreSQL; original files are transient and not retained.
+Each review also stores `analysis.comparison`: the AI matches every invoice line to a final-quote item (`Q1`… quote
+lines, `C1`… agreed changes), then the server calculates per item whether the invoice matches, charges more or less,
+leaves it off, or adds charges not in the final quote, plus final quote total vs invoice total. Matches are also saved
+on `invoice_line_items` (`matched_quote_line_id`, `matched_change_id`, `result`).
+
+Accuracy safeguards (all server-side, no AI):
+- `read_check`: line amounts (+ separately added VAT) must equal the total, and total minus credited payments must
+  equal the amount due.
+- Text-layer check: for digital PDFs and emails, every amount printed in the document is extracted with `pypdf`
+  (`document_amounts_pence`); each AI-read amount is marked `in_document`. Photos and scans can't be checked.
+- Explanations: the AI gives a `match_reason` for each line; the server adds a `calculation` to each comparison row.
+
 Review does not approve or pay invoices. Incomplete agreements or unclear payment credits need human review.
 Chat and inbound email forwarding are not implemented.
 

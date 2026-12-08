@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, UploadFile
 
 from app.controllers.quote_controller import QuoteController, get_quote_controller
-from app.schemas.quote import QuoteSummaryResponse
+from app.schemas.quote import QuoteRecheckRequest, QuoteSummaryResponse
 
 router = APIRouter(prefix="/quotes", tags=["quotes"])
 
@@ -13,3 +13,15 @@ async def free_summary(
 ):
     """Drop in quotes and get a free plain-English comparison. Files are not stored."""
     return await controller.free_summary(files)
+
+
+@router.post("/free-summary/recheck", response_model=QuoteSummaryResponse)
+async def recheck_free_summary(
+    request: QuoteRecheckRequest,
+    controller: QuoteController = Depends(get_quote_controller),
+):
+    """Re-check a summary after the user corrected details the AI couldn't read clearly.
+
+    Takes the corrected summary (no files) and rewrites its price check, questions, findings and notes.
+    """
+    return await controller.recheck(request)

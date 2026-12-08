@@ -1,7 +1,7 @@
 from fastapi import Depends, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
-from app.schemas.quote import QuoteSummaryResponse
+from app.schemas.quote import QuoteRecheckRequest, QuoteSummaryResponse
 from app.services.quote_summary_service import (
     QuoteAnalysisRateLimited,
     QuoteAnalysisRefused,
@@ -24,9 +24,15 @@ class QuoteController:
             UploadedQuote(file_name=f.filename or "quote", content_type=f.content_type, data=await f.read())
             for f in files
         ]
+        # The AI call blocks, so keep it off the event loop.
+        return await self._run(self.service.summarise, uploads)
+
+    async def recheck(self, request: QuoteRecheckRequest) -> QuoteSummaryResponse:
+        return await self._run(self.service.recheck, request)
+
+    async def _run(self, method, argument) -> QuoteSummaryResponse:
         try:
-            # The AI call blocks, so keep it off the event loop.
-            return await run_in_threadpool(self.service.summarise, uploads)
+            return await run_in_threadpool(method, argument)
         except QuoteFileError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
         except QuoteAnalysisRefused as exc:

@@ -19,6 +19,10 @@ class PlanRepository:
             (user_id,),
         ).fetchone()
 
+    def account_type(self, user_id: UUID) -> str | None:
+        row = self.conn.execute("SELECT account_type FROM users WHERE id = %s", (user_id,)).fetchone()
+        return row["account_type"] if row else None
+
     def cancel_active(self, user_id: UUID) -> None:
         self.conn.execute(
             f"UPDATE subscriptions SET status = 'cancelled', ends_at = now() WHERE user_id = %s AND {_LIVE}",
